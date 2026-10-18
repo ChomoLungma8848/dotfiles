@@ -20,7 +20,8 @@
   home = rec {
     stateVersion = "25.11";
     username = "chomo";
-    homeDirectory = if pkgs.stdenv.hostPlatform.isDarwin then "/Users/${username}" else "/home/${username}";
+    homeDirectory =
+      if pkgs.stdenv.hostPlatform.isDarwin then "/Users/${username}" else "/home/${username}";
     packages = with pkgs; [
       bat
       eza
