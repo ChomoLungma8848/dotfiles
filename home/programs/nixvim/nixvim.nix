@@ -1,3 +1,4 @@
+{ pkgs, ... }:
 {
   programs = {
     nixvim = {
@@ -5,7 +6,7 @@
       viAlias = true;
 
       clipboard = {
-        providers.wl-copy.enable = true;
+        providers.wl-copy.enable = pkgs.stdenv.hostPlatform.isLinux;
         register = "unnamedplus";
       };
 

@@ -80,6 +80,52 @@ passwd
 
 ---
 
+## macOS へのインストール（nix-darwin）
+
+> **前提**: Apple Silicon Mac。`flake.nix` の `darwinConfigurations.<名前>` / `homeConfigurations.<名前>` にそのマシンのプロファイルがあること（例: `imac`）。
+
+### 1. Nix のインストール
+
+```bash
+xcode-select -p || xcode-select --install
+sh <(curl -L https://nixos.org/nix/install)
+```
+
+終了後にターミナルを開き直し、`nix --version` で確認する。
+
+### 2. リポジトリの取得
+
+```bash
+nix --extra-experimental-features "nix-command flakes" shell nixpkgs#git nixpkgs#ghq -c \
+  ghq get ChomoLungma8848/dotfiles
+cd ~/ghq/github.com/ChomoLungma8848/dotfiles
+```
+
+### 3. システム設定（nix-darwin）の初回適用
+
+```bash
+sudo nix --extra-experimental-features "nix-command flakes" \
+  run nix-darwin/master#darwin-rebuild -- switch --flake .#imac
+```
+
+> `/etc/nix/nix.conf` `/etc/zshrc` `/etc/bashrc` が既に存在すると止まる。表示に従い `*.before-nix-darwin` へリネームしてから再実行。
+
+### 4. ユーザー環境（Home Manager）の初回適用
+
+```bash
+nix run home-manager -- switch --flake .#imac -b backup
+```
+
+> 既存の `~/.config/fish` などは `*.backup` に退避される。
+
+### 5. Homebrew の整理
+
+Nix へ移した CLI を brew から削除し、残す GUI アプリは `os/darwin.nix` の `homebrew.casks` に宣言する。
+
+新しいターミナルで `echo $SHELL` が `/run/current-system/sw/bin/fish` になっていることを確認する（なっていなければ再ログイン）。
+
+---
+
 ## 既存マシンの設定更新
 
 ### システム設定の再ビルド
@@ -90,6 +136,9 @@ sudo nixos-rebuild switch --flake .#nixos --impure
 
 # WSL 環境
 nixos-rebuild switch --flake .#wsl --use-remote-sudo
+
+# macOS
+sudo darwin-rebuild switch --flake .#imac
 ```
 
 ### Home Manager 設定の再ビルド
@@ -100,6 +149,9 @@ home-manager switch --flake .#home
 
 # WSL 環境
 home-manager switch --flake .#wsl
+
+# macOS
+home-manager switch --flake .#imac
 ```
 
 ### Flake 入力の更新
@@ -119,6 +171,8 @@ nix flake update
 | `#wsl` | WSL 環境のシステム再ビルド | |
 | `homeConfigurations.home` | GUI 環境の Home Manager | `home-manager switch --flake .#home` |
 | `homeConfigurations.wsl` | WSL 環境の Home Manager | `home-manager switch --flake .#wsl` |
+| `darwinConfigurations.imac` | iMac のシステム（nix-darwin） | `sudo darwin-rebuild switch --flake .#imac` |
+| `homeConfigurations.imac` | iMac の Home Manager | `home-manager switch --flake .#imac` |
 
 ---
 

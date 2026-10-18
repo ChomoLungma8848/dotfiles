@@ -15,6 +15,10 @@
       url = "github:nix-community/NixOS-WSL";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    nix-darwin = {
+      url = "github:nix-darwin/nix-darwin/master";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     nixvim = {
       url = "github:nix-community/nixvim";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -37,6 +41,7 @@
       disko,
       home-manager,
       nixos-wsl,
+      nix-darwin,
       org-babel,
       ...
     }@inputs:
@@ -126,6 +131,17 @@
         };
       };
 
+      darwinConfigurations = {
+        imac = nix-darwin.lib.darwinSystem {
+          modules = [
+            ./os/darwin.nix
+            {
+              networking.hostName = "imac";
+            }
+          ];
+        };
+      };
+
       homeConfigurations = {
         home = home-manager.lib.homeManagerConfiguration {
           inherit pkgs;
@@ -142,6 +158,18 @@
             ./home/wsl.nix
           ];
         };
+
+        imac =
+          let
+            system = "aarch64-darwin";
+          in
+          home-manager.lib.homeManagerConfiguration {
+            pkgs = nixpkgs.legacyPackages.${system};
+            extraSpecialArgs = { inherit inputs system; };
+            modules = [
+              ./home/darwin.nix
+            ];
+          };
       };
     };
 }
