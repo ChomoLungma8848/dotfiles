@@ -47,6 +47,7 @@ let
     teammateMode = "auto";
     respectGitIgnore = false;
     remoteControlAtStartup = true;
+    crossSessionInbound = "accept";
     agentPushNotifEnabled = true;
     hooks.Stop = [
       {
@@ -81,6 +82,25 @@ in
     '') linkedDirs}
 
     run install -m 644 ${claudeMd} "$HOME/.claude/CLAUDE.md"
+
+    run mkdir -p "$HOME/.claude-work"
+
+    ${lib.concatMapStringsSep "\n"
+      (name: ''
+        if [[ -e "$HOME/.claude-work/${name}" && ! -L "$HOME/.claude-work/${name}" ]]; then
+          warnEcho "~/.claude-work/${name} が実体のため ~/.claude-work/${name}.bak へ退避します"
+          run mv "$HOME/.claude-work/${name}" "$HOME/.claude-work/${name}.bak"
+        fi
+        run ln -sfn "$HOME/.claude/${name}" "$HOME/.claude-work/${name}"
+      '')
+      (
+        [
+          "settings.json"
+          "CLAUDE.md"
+        ]
+        ++ linkedDirs
+      )
+    }
 
     # settings.json は実ファイルのまま、宣言キーだけを右辺優先でマージする。
     # 断片に無いキー (Claude Code が実行時に書いたもの) はそのまま残る。

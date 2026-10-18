@@ -1,5 +1,9 @@
 { pkgs, ... }:
 {
+  imports = [
+    ./tailscale.nix
+  ];
+
   nixpkgs.hostPlatform = "aarch64-darwin";
 
   # タイムゾーン
@@ -14,7 +18,15 @@
     uid = 501;
     home = "/Users/chomo";
     shell = pkgs.fish;
+    openssh.authorizedKeys.keys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA9K6N0Zu4qV8WJLlJmHS4M8XBrlPJn4YADK9u1BJGaI chomo_lungma@icloud.com"
+    ];
   };
+
+  services.openssh.enable = true;
+
+  power.sleep.computer = "never";
+  power.restartAfterPowerFailure = true;
   # homebrew / system.defaults などユーザー単位の設定を適用する対象
   system.primaryUser = "chomo";
 

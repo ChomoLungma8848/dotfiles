@@ -2,6 +2,7 @@
 {
   imports = [
     ./common.nix
+    ./tailscale.nix
   ];
 
   # ブートローダー
