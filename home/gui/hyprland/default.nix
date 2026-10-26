@@ -109,19 +109,24 @@ in
         preserve_split = true;
       };
 
-      # Godotで実行したゲームをフローティングにする
-      # (classはproject.godotのconfig/name。エディタ本体はclassが異なるため対象外)
+      # Godotで実行したゲーム(gear-game リポジトリ)をワークスペース5にフローティングで開く
+      # (エディタ本体はclassが異なるため対象外)
+      #
+      # class は gear-game の project.godot の application/config/name と一致させること。
+      # config/name を変えたらここも変える(変えないとルールが当たらなくなる)。
       #
       # サイズは Hyprland 側で持つ(9:19.6 でバーを除く縦いっぱい)。
       # Godot(XWayland)クライアント側のリサイズは Hyprland の管理サイズに
       # 反映されず、初回のウィンドウ移動で初期サイズへ巻き戻されるため、
-      # ジオメトリの権威はこの windowrule に置く。ゲーム側(boot.gd)は
-      # HYPRLAND_INSTANCE_SIGNATURE 検出時にリサイズをスキップする。
+      # ジオメトリの権威はこの windowrule に置く。また、ゲームの viewport は
+      # 1080x1920 で、ゲーム側にリサイズ処理がないため、ルールが当たらないと
+      # 縦 1920 で開いて画面からはみ出す。
       # 導出: eDP-1 1920x1080、noctalia バー(上34px)を除く高さ 1046、
       #       幅 = round(1046 * 9 / 19.6) = 480
       windowrule = {
         name = "gear-game-float";
-        match.class = "^gear-game$";
+        match.class = "^zero-pipeline$";
+        workspace = "5 silent"; # silent = 表示中のワークスペースを切り替えない
         float = true;
         size = "480 1046";
         center = 1; # 1 = 予約領域(バー)を避けて中央配置
