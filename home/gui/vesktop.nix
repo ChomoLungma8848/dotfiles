@@ -3,6 +3,11 @@
   programs.vesktop = {
     enable = true;
 
+    # vesktop は起動時・設定変更時に settings.json を書き換えて HM の symlink を
+    # 通常ファイルに置き換えるため、immutable だと次回 switch が clobber で失敗する。
+    # activation 時に宣言値を既存ファイルへマージする方式にする(宣言値が優先)。
+    mutableSettings = true;
+
     # vesktop
     settings = {
       # --- general ---
