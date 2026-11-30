@@ -50,6 +50,10 @@ classify_monitors() {
 # 有効なモニターを x 昇順に取り、逆順に左から詰め直す。
 # 解像度・リフレッシュレート・スケールは現在値をそのまま渡し、位置だけを変える。
 # 幅は transform(90/270 度回転)を考慮した論理幅で算出する。
+set_monitor() {
+  hyprctl eval "hl.monitor({ $1 })" >/dev/null
+}
+
 apply_flip() {
   local entries=() e name mode scale width x=0
   mapfile -t entries < <(hyprctl -j monitors | jq -r '
@@ -67,7 +71,7 @@ apply_flip() {
   [ "${#entries[@]}" -ge 2 ] || return 0
   for e in "${entries[@]}"; do
     read -r name mode scale width <<<"$e"
-    hyprctl keyword monitor "$name,$mode,${x}x0,$scale" >/dev/null
+    set_monitor "output = \"$name\", mode = \"$mode\", position = \"${x}x0\", scale = $scale"
     x=$((x + width))
   done
 }
@@ -81,17 +85,17 @@ apply_state() {
     extend) ;;
     mirror)
       for m in "${external[@]}"; do
-        hyprctl keyword monitor "$m,preferred,auto,auto,mirror,${internal[0]}" >/dev/null
+        set_monitor "output = \"$m\", mode = \"preferred\", position = \"auto\", scale = \"auto\", mirror = \"${internal[0]}\""
       done
       ;;
     internal)
       for m in "${external[@]}"; do
-        hyprctl keyword monitor "$m,disable" >/dev/null
+        set_monitor "output = \"$m\", disabled = true"
       done
       ;;
     external)
       for m in "${internal[@]}"; do
-        hyprctl keyword monitor "$m,disable" >/dev/null
+        set_monitor "output = \"$m\", disabled = true"
       done
       ;;
   esac

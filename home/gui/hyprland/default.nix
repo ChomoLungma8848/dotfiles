@@ -1,6 +1,41 @@
-{ pkgs, ... }:
+{ pkgs, lib, ... }:
 let
   hypr-display = pkgs.callPackage ./display.nix { };
+
+  toLua = lib.generators.toLua { };
+  inline = lib.generators.mkLuaInline;
+
+  mod = "SUPER";
+
+  dsp = name: args: inline "hl.dsp.${name}(${lib.optionalString (args != null) (toLua args)})";
+  exec = cmd: dsp "exec_cmd" cmd;
+
+  bind = key: action: {
+    _args = [
+      key
+      action
+    ];
+  };
+  bindWith = key: action: opts: {
+    _args = [
+      key
+      action
+      opts
+    ];
+  };
+
+  onStart =
+    cmds:
+    inline ("function()\n" + lib.concatMapStrings (c: "  hl.exec_cmd(${toLua c})\n") cmds + "end");
+
+  directions = {
+    H = "left";
+    L = "right";
+    K = "up";
+    J = "down";
+  };
+
+  workspaces = lib.range 1 5;
 in
 {
   imports = [
@@ -11,13 +46,11 @@ in
     hypr-display
   ]
   ++ (with pkgs; [
-    # スクリーンショット用ツール
     grim
     slurp
     wl-clipboard
   ]);
 
-  # fcitx5用の環境変数
   home.sessionVariables = {
     GTK_IM_MODULE = "fcitx";
     QT_IM_MODULE = "fcitx";
@@ -26,198 +59,231 @@ in
     GLFW_IM_MODULE = "ibus";
   };
 
-  xdg.configFile."hypr/hyprland.conf".force = true;
+  xdg.configFile."hypr/hyprland.lua".force = true;
 
   wayland.windowManager.hyprland = {
     enable = true;
-    configType = "hyprlang";
+    configType = "lua";
     settings = {
-      # モニター設定（自動検出）
-      # 環境ごとに変わるモニター名はここに書かない。並び順を変えたいときは
-      # $mod SHIFT, P（左右反転）で行う。$mod, P / $mod SHIFT, P はどちらも
-      # この定義を hyprctl reload で読み直すため、解像度・スケールの権威はここに残る。
-      monitor = ",preferred,auto,1";
+      monitor = {
+        output = "";
+        mode = "preferred";
+        position = "auto";
+        scale = 1;
+      };
 
-      # fcitx5用環境変数（Hyprland経由で起動するアプリに確実に渡す）
-      env = [
-        "GTK_IM_MODULE,fcitx"
-        "QT_IM_MODULE,fcitx"
-        "XMODIFIERS,@im=fcitx"
-        "INPUT_METHOD,fcitx"
-        "SDL_IM_MODULE,fcitx"
-        "GLFW_IM_MODULE,ibus"
+      env = map (kv: { _args = kv; }) [
+        [
+          "GTK_IM_MODULE"
+          "fcitx"
+        ]
+        [
+          "QT_IM_MODULE"
+          "fcitx"
+        ]
+        [
+          "XMODIFIERS"
+          "@im=fcitx"
+        ]
+        [
+          "INPUT_METHOD"
+          "fcitx"
+        ]
+        [
+          "SDL_IM_MODULE"
+          "fcitx"
+        ]
+        [
+          "GLFW_IM_MODULE"
+          "ibus"
+        ]
       ];
 
-      # 入力設定
-      input = {
-        kb_layout = "us";
-        follow_mouse = 1;
-        touchpad = {
-          natural_scroll = true;
-        };
-      };
-
-      # noctaliaが生成するカラースキーマを読み込む
-      # （general の col.active_border / col.inactive_border 等を上書き）
-      source = "~/.config/hypr/noctalia.conf";
-
-      # 一般設定
-      general = {
-        gaps_in = 5;
-        gaps_out = 10;
-        border_size = 3;
-        layout = "dwindle";
-      };
-
-      # 装飾
-      decoration = {
-        rounding = 20;
-        rounding_power = 2;
-
-        shadow = {
-          enabled = true;
-          range = 4;
-          render_power = 4;
-          color = "0xee1a1a1a";
+      config = {
+        input = {
+          kb_layout = "us";
+          follow_mouse = 1;
+          touchpad.natural_scroll = true;
         };
 
-        blur = {
-          enabled = false;
-          size = 3;
-          passes = 2;
-          new_optimizations = true;
-          xray = true;
-          popups = true;
+        general = {
+          gaps_in = 5;
+          gaps_out = 10;
+          border_size = 3;
+          layout = "dwindle";
         };
+
+        decoration = {
+          rounding = 20;
+          rounding_power = 2;
+          shadow = {
+            enabled = true;
+            range = 4;
+            render_power = 4;
+            color = "rgba(1a1a1aee)";
+          };
+          blur = {
+            enabled = false;
+            size = 3;
+            passes = 2;
+            new_optimizations = true;
+            xray = true;
+            popups = true;
+          };
+        };
+
+        animations.enabled = true;
+
+        dwindle.preserve_split = true;
       };
 
-      # アニメーション
-      animations = {
-        enabled = true;
-        bezier = "myBezier, 0.05, 0.9, 0.1, 1.05";
-        animation = [
-          "windows, 1, 7, myBezier"
-          "windowsOut, 1, 7, default, popin 80%"
-          "border, 1, 10, default"
-          "fade, 1, 7, default"
-          "workspaces, 1, 6, default"
+      curve = {
+        _args = [
+          "myBezier"
+          {
+            type = "bezier";
+            points = [
+              [
+                0.05
+                0.9
+              ]
+              [
+                0.1
+                1.05
+              ]
+            ];
+          }
         ];
       };
 
-      # レイアウト
-      dwindle = {
-        preserve_split = true;
-      };
+      animation = [
+        {
+          leaf = "windows";
+          enabled = true;
+          speed = 7;
+          bezier = "myBezier";
+        }
+        {
+          leaf = "windowsOut";
+          enabled = true;
+          speed = 7;
+          bezier = "default";
+          style = "popin 80%";
+        }
+        {
+          leaf = "border";
+          enabled = true;
+          speed = 10;
+          bezier = "default";
+        }
+        {
+          leaf = "fade";
+          enabled = true;
+          speed = 7;
+          bezier = "default";
+        }
+        {
+          leaf = "workspaces";
+          enabled = true;
+          speed = 6;
+          bezier = "default";
+        }
+      ];
 
-      # Godotで実行したゲーム(gear-game リポジトリ)をワークスペース5にフローティングで開く
-      # (エディタ本体はclassが異なるため対象外)
-      #
-      # class は gear-game の project.godot の application/config/name と一致させること。
-      # config/name を変えたらここも変える(変えないとルールが当たらなくなる)。
-      #
-      # サイズは Hyprland 側で持つ(9:19.6 でバーを除く縦いっぱい)。
-      # Godot(XWayland)クライアント側のリサイズは Hyprland の管理サイズに
-      # 反映されず、初回のウィンドウ移動で初期サイズへ巻き戻されるため、
-      # ジオメトリの権威はこの windowrule に置く。また、ゲームの viewport は
-      # 1080x1920 で、ゲーム側にリサイズ処理がないため、ルールが当たらないと
-      # 縦 1920 で開いて画面からはみ出す。
-      # 導出: eDP-1 1920x1080、noctalia バー(上34px)を除く高さ 1046、
-      #       幅 = round(1046 * 9 / 19.6) = 480
-      windowrule = {
+      window_rule = {
         name = "gear-game-float";
         match.class = "^zero-pipeline$";
-        workspace = "5 silent"; # silent = 表示中のワークスペースを切り替えない
+        workspace = "5 silent";
         float = true;
         size = "480 1046";
-        center = 1; # 1 = 予約領域(バー)を避けて中央配置
+        center = true;
       };
 
-      # noctalia layerrule
-      layerrule = {
+      layer_rule = {
         name = "noctalia";
-        match.namespace = "^noctalia-(bar-.+|notification|dock|panel|attached-panel|osd)\$";
+        match.namespace = "^noctalia-(bar-.+|notification|dock|panel|attached-panel|osd)$";
         blur = true;
         blur_popups = true;
         ignore_alpha = 0.5;
         xray = true;
       };
 
-      # キーバインド
-      "$mod" = "SUPER";
-
       bind = [
-        "$mod, Space, exec, noctalia msg panel-toggle launcher"
-        "$mod, S, exec, noctalia msg panel-toggle control-center"
-        "$mod, comma, exec, noctalia msg settings-toggle"
-        "$mod, V, exec, noctalia msg panel-toggle clipboard"
-        "$mod, Escape, exec, noctalia msg session lock"
+        (bind "${mod} + Space" (exec "noctalia msg panel-toggle launcher"))
+        (bind "${mod} + S" (exec "noctalia msg panel-toggle control-center"))
+        (bind "${mod} + comma" (exec "noctalia msg settings-toggle"))
+        (bind "${mod} + V" (exec "noctalia msg panel-toggle clipboard"))
+        (bind "${mod} + Escape" (exec "noctalia msg session lock"))
 
-        # ディスプレイモード切り替え（Windows の Win+P 相当）
-        # 拡張 → 複製 → 内蔵のみ → 外部のみ を巡回する
-        "$mod, P, exec, ${hypr-display}/bin/hypr-display cycle"
-        # モニターの左右の並び順を反転する
-        "$mod SHIFT, P, exec, ${hypr-display}/bin/hypr-display flip"
+        (bind "${mod} + P" (exec "${hypr-display}/bin/hypr-display cycle"))
+        (bind "${mod} + SHIFT + P" (exec "${hypr-display}/bin/hypr-display flip"))
 
-        "$mod, Return, exec, wezterm"
-        "$mod, Q, killactive,"
-        "$mod, F, fullscreen,"
+        (bind "${mod} + Return" (exec "wezterm"))
+        (bind "${mod} + Q" (dsp "window.close" null))
+        (bind "${mod} + F" (dsp "window.fullscreen" null))
 
-        # フォーカス移動
-        "$mod, H, movefocus, l"
-        "$mod, L, movefocus, r"
-        "$mod, K, movefocus, u"
-        "$mod, J, movefocus, d"
+        (bind "${mod} + SHIFT + S" (exec "grim -g \"$(slurp)\" - | wl-copy"))
+        (bind "Print" (exec "grim - | wl-copy"))
 
-        # ワークスペース切り替え
-        "$mod, 1, workspace, 1"
-        "$mod, 2, workspace, 2"
-        "$mod, 3, workspace, 3"
-        "$mod, 4, workspace, 4"
-        "$mod, 5, workspace, 5"
+        (bind "${mod} + Tab" (dsp "workspace.toggle_special" "magic"))
+        (bind "${mod} + SHIFT + Tab" (
+          dsp "window.move" {
+            workspace = "special:magic";
+            follow = false;
+          }
+        ))
 
-        # ウィンドウをワークスペースに移動
-        "$mod SHIFT, 1, movetoworkspace, 1"
-        "$mod SHIFT, 2, movetoworkspace, 2"
-        "$mod SHIFT, 3, movetoworkspace, 3"
-        "$mod SHIFT, 4, movetoworkspace, 4"
-        "$mod SHIFT, 5, movetoworkspace, 5"
+        (bindWith "${mod} + mouse:272" (dsp "window.drag" null) { mouse = true; })
+        (bindWith "${mod} + mouse:273" (dsp "window.resize" null) { mouse = true; })
+      ]
+      ++ lib.mapAttrsToList (k: d: bind "${mod} + ${k}" (dsp "focus" { direction = d; })) directions
+      ++ lib.mapAttrsToList (
+        k: d: bind "${mod} + CTRL + ${k}" (dsp "window.move" { direction = d; })
+      ) directions
+      ++ map (i: bind "${mod} + ${toString i}" (dsp "focus" { workspace = i; })) workspaces
+      ++ map (i: bind "${mod} + SHIFT + ${toString i}" (dsp "window.move" { workspace = i; })) workspaces
+      ++
+        lib.mapAttrsToList
+          (
+            k: v:
+            bindWith "${mod} + SHIFT + ${k}" (dsp "window.resize" (v // { relative = true; })) {
+              repeating = true;
+            }
+          )
+          {
+            H = {
+              x = -20;
+              y = 0;
+            };
+            L = {
+              x = 20;
+              y = 0;
+            };
+            K = {
+              x = 0;
+              y = -20;
+            };
+            J = {
+              x = 0;
+              y = 20;
+            };
+          };
 
-        # スクリーンショット（クリップボードへ）
-        "$mod SHIFT, S, exec, grim -g \"$(slurp)\" - | wl-copy"
-        ", Print, exec, grim - | wl-copy"
-
-        # special workspace（最小化の代替）
-        "$mod, Tab, togglespecialworkspace, magic"
-        "$mod SHIFT, Tab, movetoworkspacesilent, special:magic"
-
-        # ウィンドウ移動
-        "$mod CTRL, H, movewindow, l"
-        "$mod CTRL, L, movewindow, r"
-        "$mod CTRL, K, movewindow, u"
-        "$mod CTRL, J, movewindow, d"
-      ];
-
-      # ウィンドウリサイズ（キーリピート対応）
-      binde = [
-        "$mod SHIFT, H, resizeactive, -20 0"
-        "$mod SHIFT, L, resizeactive, 20 0"
-        "$mod SHIFT, K, resizeactive, 0 -20"
-        "$mod SHIFT, J, resizeactive, 0 20"
-      ];
-
-      # マウスバインド
-      bindm = [
-        "$mod, mouse:272, movewindow"
-        "$mod, mouse:273, resizewindow"
-      ];
-
-      # 自動起動
-      exec-once = [
-        "fcitx5 -d"
-        "noctalia"
-        "nm-applet --indicator"
-        "blueman-applet"
-      ];
+      on = {
+        _args = [
+          "hyprland.start"
+          (onStart [
+            "fcitx5 -d"
+            "noctalia"
+            "nm-applet --indicator"
+            "blueman-applet"
+          ])
+        ];
+      };
     };
+
+    extraConfig = ''
+      pcall(function() require("noctalia").apply_theme() end)
+    '';
   };
 }
