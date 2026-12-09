@@ -31,6 +31,7 @@
     graftx.url = "github:myuron/graftx";
     llm-agents.url = "github:numtide/llm-agents.nix";
     org-babel.url = "github:emacs-twist/org-babel";
+    kugutsu.url = "github:myuron/kugutsu";
   };
 
   outputs =
@@ -43,6 +44,7 @@
       nixos-wsl,
       nix-darwin,
       org-babel,
+      kugutsu,
       ...
     }@inputs:
     let
@@ -148,6 +150,7 @@
           extraSpecialArgs = { inherit inputs system; };
           modules = [
             ./home/gui.nix
+            kugutsu.homeManagerModules.default
           ];
         };
 

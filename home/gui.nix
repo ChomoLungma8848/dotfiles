@@ -11,6 +11,7 @@
     ./gui/hyprland
     ./gui/wezterm.nix
     ./gui/vesktop.nix
+    ./gui/kugutsu
   ];
 
   # vesktop が EOL の electron 40 に依存しているため一時的に許可。
