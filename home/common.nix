@@ -44,6 +44,8 @@
       python3
       uv
       hunk
+      bun
+      cloudflared
     ];
   };
 
