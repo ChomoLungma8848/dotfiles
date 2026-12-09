@@ -12,5 +12,7 @@ CLAUDE.local.md
 __pycache__/
 
 # ~/.claude/skills は home/programs/claude/skills へ symlink されており、
-# Claude Code 本体の skill 自動同期機能がここにキャッシュを書き込む
+# Claude Code 本体の skill 自動同期機能がここにキャッシュ (synced/) と
+# 同期で外れた skill の退避先 (.trash/) を書き込む
 home/programs/claude/skills/synced/
+home/programs/claude/skills/.trash/
